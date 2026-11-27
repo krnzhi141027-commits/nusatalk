@@ -108,7 +108,6 @@
             </div>
 
             <div id="activeChat" class="hidden flex-1 flex flex-col h-full overflow-hidden">
-                <!-- HEADER CHAT + TOMBOL TELEPON -->
                 <div class="p-3 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
                     <div class="flex items-center gap-3 min-w-0">
                         <button onclick="backToContacts()" class="md:hidden text-slate-300 p-1.5">
@@ -129,10 +128,8 @@
                     </div>
                 </div>
 
-                <!-- DAFTAR PESAN -->
                 <div id="msgContainer" class="flex-1 p-4 overflow-y-auto space-y-3 flex flex-col"></div>
 
-                <!-- INPUT CHAT & PILIHAN PERANGKAT MIKROFON -->
                 <div class="p-3 bg-slate-900 border-t border-slate-800 flex flex-col gap-2 shrink-0">
                     <div class="flex items-center gap-2">
                         <select id="audioSourceSelect" class="bg-slate-950 border border-slate-800 text-slate-300 text-[11px] rounded-lg px-2 py-1 outline-none max-w-[200px]" title="Pilih Mikrofon System">
@@ -156,7 +153,7 @@
         </main>
     </div>
 
-    <!-- MODAL PANGGILAN TELEPON / VIDEO -->
+    <!-- MODAL PANGGILAN -->
     <div id="callModal" class="hidden fixed inset-0 bg-slate-950/95 backdrop-blur-md z-50 flex flex-col items-center justify-center p-4">
         <div class="text-center mb-4">
             <span id="callBadge" class="text-xs px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-semibold">Memanggil...</span>
@@ -180,6 +177,9 @@
     </div>
 
     <script>
+        // Masukkan URL Google Apps Script Anda di sini
+        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzanUke64UBjBKivpb3ASbdDfqkMgv4zAsgjt2Yfuf9w1Fz5lfM8ia3sqj2gwL91rYJcw/exec";
+
         let isRegisterMode = false;
         let currentUser = null;
         let activePartner = null;
@@ -233,18 +233,16 @@
                 const saved = localStorage.getItem('nusatalk_user');
                 if (saved) {
                     currentUser = JSON.parse(saved);
-                    showMicTestScreen(); // Masuk ke halaman tes mic setelah login
+                    showMicTestScreen();
                 }
             } catch (e) {}
             loadDevices();
         };
 
-        // Memuat daftar perangkat audio/video sistem
         async function loadDevices() {
             try {
                 await navigator.mediaDevices.getUserMedia({ audio: true, video: true }).catch(() => {});
                 const devices = await navigator.mediaDevices.enumerateDevices();
-                
                 const audioSelects = [document.getElementById('audioSourceSelect'), document.getElementById('setupAudioSourceSelect')];
                 const videoSelect = document.getElementById('videoSourceSelect');
                 
@@ -257,14 +255,14 @@
                             if(sel) {
                                 const option = document.createElement('option');
                                 option.value = device.deviceId;
-                                option.text = device.label || `Mikrofon (${sel.length})`;
+                                option.text = device.label || `Mikrofon`;
                                 sel.appendChild(option);
                             }
                         });
                     } else if (device.kind === 'videoinput' && videoSelect) {
                         const option = document.createElement('option');
                         option.value = device.deviceId;
-                        option.text = device.label || `Kamera (${videoSelect.length})`;
+                        option.text = device.label || `Kamera`;
                         videoSelect.appendChild(option);
                     }
                 });
@@ -280,6 +278,7 @@
             document.getElementById('authError').textContent = '';
         }
 
+        // Fungsi Login / Register via Fetch API (GitHub Pages compatible)
         function submitAuth() {
             const username = document.getElementById('usernameInput').value.trim().toLowerCase();
             const password = document.getElementById('passwordInput').value.trim();
@@ -296,34 +295,34 @@
             btn.textContent = 'Memproses...';
             errBox.textContent = '';
 
-            google.script.run
-                .withSuccessHandler(res => {
+            const url = `${SCRIPT_URL}?action=auth&username=${encodeURIComponent(username)}&password=${encodeURIComponent(password)}&displayName=${encodeURIComponent(displayName)}&mode=${isRegisterMode ? 'register' : 'login'}`;
+
+            fetch(url)
+                .then(res => res.json())
+                .then(res => {
                     btn.disabled = false;
                     btn.textContent = isRegisterMode ? 'Daftar & Masuk' : 'Masuk ke Akun';
                     if (res && res.success) {
                         currentUser = res.user;
                         try { localStorage.setItem('nusatalk_user', JSON.stringify(currentUser)); } catch (e) {}
-                        showMicTestScreen(); // Munculkan layar tes mic setelah berhasil login
+                        showMicTestScreen();
                     } else {
                         errBox.textContent = (res && res.message) ? res.message : 'Gagal masuk.';
                     }
                 })
-                .withFailureHandler(err => {
+                .catch(err => {
                     btn.disabled = false;
                     btn.textContent = isRegisterMode ? 'Daftar & Masuk' : 'Masuk ke Akun';
-                    errBox.textContent = 'Error: ' + err.message;
-                })
-                .handleAuth({ username, password, displayName, mode: isRegisterMode ? 'register' : 'login' });
+                    errBox.textContent = 'Koneksi ke server gagal. Periksa URL Apps Script.';
+                });
         }
 
-        // Tampilkan layar pengetesan mic setelah login
         function showMicTestScreen() {
             document.getElementById('authScreen').classList.add('hidden');
             document.getElementById('micTestScreen').classList.remove('hidden');
             loadDevices();
         }
 
-        // Rekam suara uji coba saat setup awal
         async function toggleSetupMicRecord() {
             const btn = document.getElementById('setupMicBtn');
             const statusText = document.getElementById('setupMicStatusText');
@@ -332,32 +331,27 @@
 
             if (!isSetupRecording) {
                 try {
-                    const constraints = {
-                        audio: selectedAudioId ? { deviceId: { exact: selectedAudioId } } : true
-                    };
+                    const constraints = { audio: selectedAudioId ? { deviceId: { exact: selectedAudioId } } : true };
                     const stream = await navigator.mediaDevices.getUserMedia(constraints);
                     setupMediaRecorder = new MediaRecorder(stream);
                     setupAudioChunks = [];
 
-                    setupMediaRecorder.ondataavailable = e => {
-                        if (e.data.size > 0) setupAudioChunks.push(e.data);
-                    };
-
+                    setupMediaRecorder.ondataavailable = e => { if (e.data.size > 0) setupAudioChunks.push(e.data); };
                     setupMediaRecorder.onstop = () => {
                         stream.getTracks().forEach(t => t.stop());
                         const blob = new Blob(setupAudioChunks, { type: 'audio/webm' });
                         audioPlayback.src = URL.createObjectURL(blob);
                         audioPlayback.classList.remove('hidden');
-                        statusText.textContent = 'Rekaman berhasil! Putar di atas untuk mendengarkan suara Anda.';
+                        statusText.textContent = 'Rekaman berhasil! Putar di atas untuk mendengarkan.';
                     };
 
                     setupMediaRecorder.start();
                     isSetupRecording = true;
                     btn.classList.add('bg-rose-600', 'text-white', 'animate-pulse');
-                    statusText.textContent = '🔴 Sedang merekam suara Anda... Klik lagi untuk berhenti.';
+                    statusText.textContent = '🔴 Sedang merekam... Klik lagi untuk berhenti.';
                     audioPlayback.classList.add('hidden');
                 } catch (err) {
-                    alert('Gagal mengakses mikrofon. Pastikan Anda memberikan izin akses mikrofon di browser.');
+                    alert('Gagal mengakses mikrofon.');
                 }
             } else {
                 setupMediaRecorder.stop();
@@ -366,7 +360,6 @@
             }
         }
 
-        // Selesai tes mic dan masuk ke aplikasi utama
         function finishMicTest() {
             document.getElementById('micTestScreen').classList.add('hidden');
             enterApp();
@@ -381,7 +374,7 @@
             
             pollData();
             if (pollInterval) clearInterval(pollInterval);
-            pollInterval = setInterval(pollData, 2500);
+            pollInterval = setInterval(pollData, 3000);
         }
 
         function logout() {
@@ -397,8 +390,9 @@
 
         function pollData() {
             if (!currentUser) return;
-            google.script.run
-                .withSuccessHandler(data => {
+            fetch(`${SCRIPT_URL}?action=getData&user=${encodeURIComponent(currentUser.username)}`)
+                .then(res => res.json())
+                .then(data => {
                     if (!data) return;
                     if (data.users) renderUsers(data.users);
                     if (data.messages) {
@@ -419,7 +413,7 @@
                         });
                     }
                 })
-                .getData(currentUser.username);
+                .catch(e => {});
         }
 
         function renderUsers(users) {
@@ -427,7 +421,7 @@
             list.innerHTML = '';
             const others = users.filter(u => u.username !== currentUser.username);
             if (others.length === 0) {
-                list.innerHTML = '<div class="p-4 text-xs text-slate-500 text-center">Belum ada teman. Daftar akun lain di tab/HP kedua untuk mulai tes.</div>';
+                list.innerHTML = '<div class="p-4 text-xs text-slate-500 text-center">Belum ada teman. Daftar akun lain untuk mulai tes.</div>';
                 return;
             }
             others.forEach(u => {
@@ -469,10 +463,6 @@
                 (m.from === activePartner && m.to === currentUser.username)
             );
 
-            if (container.dataset.count == filtered.length && container.dataset.partner == activePartner) return;
-            container.dataset.count = filtered.length;
-            container.dataset.partner = activePartner;
-
             container.innerHTML = '';
             filtered.forEach(m => {
                 const isMe = m.from === currentUser.username;
@@ -507,10 +497,12 @@
             };
 
             input.value = '';
-            google.script.run.withSuccessHandler(() => pollData()).postMessage(msgObj);
+            fetch(SCRIPT_URL, {
+                method: 'POST',
+                body: JSON.stringify({ action: 'postMessage', message: msgObj })
+            }).then(() => pollData());
         }
 
-        // ==================== PESAN SUARA DENGAN PILIHAN PERANGKAT ====================
         async function toggleVoiceRecord() {
             const btn = document.getElementById('micBtn');
             const input = document.getElementById('msgInput');
@@ -518,34 +510,31 @@
 
             if (!isRecording) {
                 try {
-                    const constraints = {
-                        audio: selectedAudioId ? { deviceId: { exact: selectedAudioId } } : true
-                    };
+                    const constraints = { audio: selectedAudioId ? { deviceId: { exact: selectedAudioId } } : true };
                     const stream = await navigator.mediaDevices.getUserMedia(constraints);
                     mediaRecorder = new MediaRecorder(stream);
                     audioChunks = [];
 
-                    mediaRecorder.ondataavailable = e => {
-                        if (e.data.size > 0) audioChunks.push(e.data);
-                    };
-
+                    mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
                     mediaRecorder.onstop = () => {
                         stream.getTracks().forEach(t => t.stop());
                         const blob = new Blob(audioChunks, { type: 'audio/webm' });
                         const reader = new FileReader();
                         reader.onloadend = () => {
                             const base64Audio = reader.result;
-                            if (base64Audio.length > 48000) {
-                                alert('Pesan suara terlalu panjang! Maksimal sekitar 5-7 detik.');
-                                return;
-                            }
-                            google.script.run.withSuccessHandler(() => pollData()).postMessage({
-                                id: 'vn_' + Date.now(),
-                                from: currentUser.username,
-                                to: activePartner,
-                                text: base64Audio,
-                                type: 'audio'
-                            });
+                            fetch(SCRIPT_URL, {
+                                method: 'POST',
+                                body: JSON.stringify({
+                                    action: 'postMessage',
+                                    message: {
+                                        id: 'vn_' + Date.now(),
+                                        from: currentUser.username,
+                                        to: activePartner,
+                                        text: base64Audio,
+                                        type: 'audio'
+                                    }
+                                })
+                            }).then(() => pollData());
                         };
                         reader.readAsDataURL(blob);
                     };
@@ -556,7 +545,7 @@
                     input.placeholder = '🔴 Merekam suara... Klik mic lagi untuk kirim';
                     input.disabled = true;
                 } catch (err) {
-                    alert('Gagal mengakses mikrofon. Pastikan Anda mengizinkan akses mikrofon di browser.');
+                    alert('Gagal mengakses mikrofon.');
                 }
             } else {
                 mediaRecorder.stop();
@@ -567,14 +556,19 @@
             }
         }
 
-        // ==================== WEBRTC TELEPON DENGAN PILIHAN PERANGKAT SYSTEM ====================
         function emitSignal(to, type, payloadObj) {
-            google.script.run.sendCallSignal({
-                id: 'sig_' + Date.now() + '_' + Math.random(),
-                from: currentUser.username,
-                to: to,
-                type: type,
-                payload: JSON.stringify(payloadObj)
+            fetch(SCRIPT_URL, {
+                method: 'POST',
+                body: JSON.stringify({
+                    action: 'sendSignal',
+                    signal: {
+                        id: 'sig_' + Date.now() + '_' + Math.random(),
+                        from: currentUser.username,
+                        to: to,
+                        type: type,
+                        payload: JSON.stringify(payloadObj)
+                    }
+                })
             });
         }
 
@@ -582,12 +576,10 @@
             try {
                 const selectedAudioId = document.getElementById('audioSourceSelect').value;
                 const selectedVideoId = document.getElementById('videoSourceSelect').value;
-
                 const constraints = {
                     audio: selectedAudioId ? { deviceId: { exact: selectedAudioId } } : true,
                     video: video ? (selectedVideoId ? { deviceId: { exact: selectedVideoId } } : true) : false
                 };
-
                 localStream = await navigator.mediaDevices.getUserMedia(constraints);
             } catch (e) {
                 const canvas = document.createElement('canvas');
@@ -600,18 +592,9 @@
 
             document.getElementById('localVideo').srcObject = localStream;
             pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
-
             localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
-
-            pc.ontrack = event => {
-                document.getElementById('remoteVideo').srcObject = event.streams[0];
-            };
-
-            pc.onicecandidate = event => {
-                if (event.candidate && callPartner) {
-                    emitSignal(callPartner, 'ice', event.candidate);
-                }
-            };
+            pc.ontrack = event => { document.getElementById('remoteVideo').srcObject = event.streams[0]; };
+            pc.onicecandidate = event => { if (event.candidate && callPartner) emitSignal(callPartner, 'ice', event.candidate); };
         }
 
         async function startCall(video) {
@@ -621,14 +604,13 @@
 
             document.getElementById('callModal').classList.remove('hidden');
             document.getElementById('acceptCallBtn').classList.add('hidden');
-            document.getElementById('callBadge').textContent = video ? 'Panggilan Video Keluar' : 'Panggilan Suara Keluar';
+            document.getElementById('callBadge').textContent = video ? 'Panggilan Video' : 'Panggilan Suara';
             document.getElementById('callPartnerName').textContent = callPartner;
             document.getElementById('callTimerText').textContent = 'Memanggil...';
 
             await setupPeer(video);
             const offer = await pc.createOffer();
             await pc.setLocalDescription(offer);
-
             setTimeout(() => {
                 emitSignal(callPartner, 'offer', { sdp: pc.localDescription, video: video });
                 startRing();
@@ -637,12 +619,10 @@
 
         async function handleIncomingSignal(sig) {
             const data = JSON.parse(sig.payload);
-
             if (sig.type === 'offer') {
                 callPartner = sig.from;
                 isVideoCall = data.video;
                 incomingOfferSDP = data.sdp;
-
                 document.getElementById('callModal').classList.remove('hidden');
                 document.getElementById('acceptCallBtn').classList.remove('hidden');
                 document.getElementById('callBadge').textContent = data.video ? '📹 Video Call Masuk' : '📞 Telepon Masuk';
@@ -650,44 +630,31 @@
                 document.getElementById('callTimerText').textContent = 'Berdering...';
                 startRing();
             }
-
             if (sig.type === 'answer' && pc) {
                 stopRing();
                 document.getElementById('callTimerText').textContent = 'Terhubung';
                 await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
             }
-
             if (sig.type === 'ice' && pc) {
-                try {
-                    await pc.addIceCandidate(new RTCIceCandidate(data));
-                } catch (e) {}
+                try { await pc.addIceCandidate(new RTCIceCandidate(data)); } catch (e) {}
             }
-
-            if (sig.type === 'hangup') {
-                hangupCall(false);
-            }
+            if (sig.type === 'hangup') { hangupCall(false); }
         }
 
         async function acceptIncomingCall() {
             stopRing();
             document.getElementById('acceptCallBtn').classList.add('hidden');
             document.getElementById('callTimerText').textContent = 'Terhubung';
-
             await setupPeer(isVideoCall);
             await pc.setRemoteDescription(new RTCSessionDescription(incomingOfferSDP));
             const answer = await pc.createAnswer();
             await pc.setLocalDescription(answer);
-
-            setTimeout(() => {
-                emitSignal(callPartner, 'answer', { sdp: pc.localDescription });
-            }, 1000);
+            setTimeout(() => { emitSignal(callPartner, 'answer', { sdp: pc.localDescription }); }, 1000);
         }
 
         function hangupCall(notifyPeer) {
             stopRing();
-            if (notifyPeer && callPartner) {
-                emitSignal(callPartner, 'hangup', {});
-            }
+            if (notifyPeer && callPartner) { emitSignal(callPartner, 'hangup', {}); }
             if (pc) { pc.close(); pc = null; }
             if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
             document.getElementById('callModal').classList.add('hidden');
