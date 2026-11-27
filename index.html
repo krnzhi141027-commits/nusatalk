@@ -3,81 +3,697 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NusaTalk Web & Chat</title>
+    <title>NusaTalk - Chat, Voice & Video Call</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
-        body { font-family: Arial, sans-serif; background: #121212; color: #fff; max-width: 600px; margin: 0 auto; padding: 20px; text-align: center; }
-        .box { background: #1e1e1e; padding: 15px; border-radius: 8px; margin-bottom: 20px; }
-        input, button { padding: 10px; font-size: 16px; margin: 5px; border-radius: 5px; border: none; }
-        input { width: 70%; background: #2d2d2d; color: white; }
-        button { background: #0084ff; color: white; cursor: pointer; }
-        button:hover { background: #006dd6; }
-        #chat-log { text-align: left; height: 150px; overflow-y: scroll; background: #2d2d2d; padding: 10px; border-radius: 5px; margin-bottom: 10px; }
+        body { font-family: 'Inter', sans-serif; }
+        .mirror { transform: scaleX(-1); }
     </style>
 </head>
-<body>
-    <h1>NusaTalk - Chat & Mic</h1>
+<body class="bg-slate-950 text-slate-100 h-screen w-screen overflow-hidden flex flex-col">
 
-    <!-- Bagian Tes Mikrofon -->
-    <div class="box">
-        <h3>Uji Mikrofon (WebRTC Ready)</h3>
-        <button onclick="testMic()">Aktifkan Mikrofon</button>
-        <p id="mic-status" style="font-size: 14px; color: #aaa;"></p>
+    <!-- HALAMAN LOGIN / DAFTAR -->
+    <div id="authScreen" class="flex-1 flex items-center justify-center p-4 bg-slate-950 overflow-y-auto">
+        <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl p-6">
+            <div class="text-center mb-5">
+                <div class="w-14 h-14 bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 rounded-2xl flex items-center justify-center mx-auto mb-2.5">
+                    <i class="fa-solid fa-comments text-2xl"></i>
+                </div>
+                <h1 id="authTitle" class="text-xl font-bold text-white">Masuk NusaTalk</h1>
+                <p class="text-slate-400 text-xs mt-0.5">Chat, Voice Note & Telepon Real-Time</p>
+            </div>
+
+            <div id="authError" class="text-xs text-rose-400 text-center mb-3 font-medium min-h-[16px]"></div>
+
+            <div class="space-y-3.5">
+                <div>
+                    <label class="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Username</label>
+                    <input type="text" id="usernameInput" placeholder="Contoh: budi" class="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-4 py-2.5 text-sm text-white outline-none" autocomplete="off">
+                </div>
+
+                <div id="displayNameGroup" class="hidden">
+                    <label class="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Nama Tampilan</label>
+                    <input type="text" id="displayNameInput" placeholder="Nama lengkap Anda" class="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-4 py-2.5 text-sm text-white outline-none" autocomplete="off">
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Password</label>
+                    <input type="password" id="passwordInput" placeholder="Masukkan password" class="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-xl px-4 py-2.5 text-sm text-white outline-none" onkeypress="if(event.key==='Enter')submitAuth()">
+                </div>
+
+                <button onclick="submitAuth()" id="submitAuthBtn" class="w-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold py-2.5 rounded-xl transition text-sm">
+                    Masuk ke Akun
+                </button>
+
+                <button onclick="toggleAuthMode()" id="toggleAuthModeBtn" class="w-full text-xs text-emerald-400 hover:text-emerald-300 pt-2 transition font-medium">
+                    Belum punya akun? Klik Daftar Baru
+                </button>
+            </div>
+        </div>
     </div>
 
-    <!-- Bagian Chat -->
-    <div class="box">
-        <h3>Ruang Chat Google Sheets</h3>
-        <div id="chat-log">Memuat pesan...</div>
-        <input type="text" id="msgInput" placeholder="Tulis pesan...">
-        <button onclick="sendMessage()">Kirim</button>
+    <!-- MODAL / HALAMAN PENGETESAN MIKROFON SETELAH LOGIN -->
+    <div id="micTestScreen" class="hidden fixed inset-0 bg-slate-950 z-50 flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl p-6 text-center">
+            <div class="w-14 h-14 bg-sky-500/20 border border-sky-500/40 text-sky-400 rounded-2xl flex items-center justify-center mx-auto mb-3">
+                <i class="fa-solid fa-microphone-lines text-2xl"></i>
+            </div>
+            <h2 class="text-xl font-bold text-white mb-1">Pengetesan Mikrofon Sistem</h2>
+            <p class="text-xs text-slate-400 mb-5">Pilih opsi mikrofon sistem Anda lalu rekam suara untuk menguji perangkat keras sebelum masuk aplikasi.</p>
+
+            <div class="mb-4 text-left">
+                <label class="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Pilih Opsi Sistem Mikrofon</label>
+                <select id="setupAudioSourceSelect" class="w-full bg-slate-950 border border-slate-800 text-slate-300 text-xs rounded-xl p-3 outline-none focus:border-emerald-500">
+                    <option value="">-- Pilih Mikrofon Default --</option>
+                </select>
+            </div>
+
+            <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4 mb-5 flex flex-col items-center justify-center">
+                <button onclick="toggleSetupMicRecord()" id="setupMicBtn" class="w-14 h-14 rounded-full bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white flex items-center justify-center transition shadow-lg mb-2">
+                    <i class="fa-solid fa-microphone text-lg"></i>
+                </button>
+                <span id="setupMicStatusText" class="text-xs text-slate-400">Tekan untuk mulai rekam suara tes</span>
+                <audio id="setupAudioPlayback" controls class="mt-3 hidden w-full h-8"></audio>
+            </div>
+
+            <button onclick="finishMicTest()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-3 rounded-xl transition text-sm shadow-lg">
+                Lanjut ke Aplikasi NusaTalk <i class="fa-solid fa-arrow-right ml-1"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- APLIKASI UTAMA -->
+    <div id="mainApp" class="hidden flex-1 flex h-full w-full overflow-hidden">
+        <aside id="sidebarPanel" class="w-full md:w-80 bg-slate-900 border-r border-slate-800 flex flex-col h-full shrink-0">
+            <div class="p-4 bg-slate-900 border-b border-slate-800 flex justify-between items-center">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div id="myAvatar" class="w-10 h-10 rounded-full bg-emerald-600 flex items-center justify-center font-bold text-white text-sm">U</div>
+                    <div class="min-w-0">
+                        <h3 id="myDisplayNameDisplay" class="font-bold text-white text-sm truncate">Nama</h3>
+                        <p class="text-xs text-emerald-400">● Online</p>
+                    </div>
+                </div>
+                <button onclick="logout()" class="text-rose-400 hover:text-rose-300 text-xs px-2.5 py-1.5 bg-rose-500/10 rounded-xl font-medium">
+                    Logout
+                </button>
+            </div>
+            <div id="userList" class="flex-1 overflow-y-auto divide-y divide-slate-800/40"></div>
+        </aside>
+
+        <main id="chatPanel" class="hidden md:flex flex-1 flex-col bg-slate-950 h-full relative min-w-0">
+            <div id="emptyChat" class="flex-1 flex flex-col items-center justify-center p-6 text-center text-slate-400 text-xs">
+                Pilih kontak di sebelah kiri untuk chat, kirim pesan suara, atau telepon.
+            </div>
+
+            <div id="activeChat" class="hidden flex-1 flex flex-col h-full overflow-hidden">
+                <!-- HEADER CHAT + TOMBOL TELEPON -->
+                <div class="p-3 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <button onclick="backToContacts()" class="md:hidden text-slate-300 p-1.5">
+                            <i class="fa-solid fa-arrow-left"></i>
+                        </button>
+                        <div class="min-w-0">
+                            <h3 id="chatPartnerTitle" class="font-bold text-white text-sm truncate">Nama Teman</h3>
+                            <p id="chatPartnerSub" class="text-[11px] text-emerald-400 truncate">@username</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button onclick="startCall(false)" class="bg-emerald-600/20 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-emerald-500/30 px-3 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-1.5" title="Telepon Suara">
+                            <i class="fa-solid fa-phone"></i> <span class="hidden sm:inline">Suara</span>
+                        </button>
+                        <button onclick="startCall(true)" class="bg-sky-600/20 hover:bg-sky-600 text-sky-400 hover:text-white border border-sky-500/30 px-3 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-1.5" title="Video Call">
+                            <i class="fa-solid fa-video"></i> <span class="hidden sm:inline">Video</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- DAFTAR PESAN -->
+                <div id="msgContainer" class="flex-1 p-4 overflow-y-auto space-y-3 flex flex-col"></div>
+
+                <!-- INPUT CHAT & PILIHAN PERANGKAT MIKROFON -->
+                <div class="p-3 bg-slate-900 border-t border-slate-800 flex flex-col gap-2 shrink-0">
+                    <div class="flex items-center gap-2">
+                        <select id="audioSourceSelect" class="bg-slate-950 border border-slate-800 text-slate-300 text-[11px] rounded-lg px-2 py-1 outline-none max-w-[200px]" title="Pilih Mikrofon System">
+                            <option value="">-- Pilih Mikrofon System --</option>
+                        </select>
+                        <select id="videoSourceSelect" class="bg-slate-950 border border-slate-800 text-slate-300 text-[11px] rounded-lg px-2 py-1 outline-none max-w-[200px]" title="Pilih Kamera System">
+                            <option value="">-- Pilih Kamera System --</option>
+                        </select>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="toggleVoiceRecord()" id="micBtn" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white flex items-center justify-center transition shrink-0" title="Rekam Pesan Suara">
+                            <i class="fa-solid fa-microphone"></i>
+                        </button>
+                        <input type="text" id="msgInput" placeholder="Ketik pesan..." class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-emerald-500" onkeypress="if(event.key==='Enter')sendMessage()">
+                        <button onclick="sendMessage()" id="sendBtn" class="bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 rounded-xl font-semibold text-sm shrink-0">
+                            <i class="fa-solid fa-paper-plane"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- MODAL PANGGILAN TELEPON / VIDEO -->
+    <div id="callModal" class="hidden fixed inset-0 bg-slate-950/95 backdrop-blur-md z-50 flex flex-col items-center justify-center p-4">
+        <div class="text-center mb-4">
+            <span id="callBadge" class="text-xs px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-semibold">Memanggil...</span>
+            <h2 id="callPartnerName" class="text-2xl font-bold text-white mt-2">Nama</h2>
+            <p id="callTimerText" class="text-xs text-slate-400 mt-1">Menghubungkan...</p>
+        </div>
+
+        <div id="videoContainer" class="relative w-full max-w-2xl aspect-video bg-slate-900 rounded-2xl overflow-hidden border border-slate-800 mb-6 flex items-center justify-center">
+            <video id="remoteVideo" autoplay playsinline class="w-full h-full object-cover"></video>
+            <video id="localVideo" autoplay muted playsinline class="w-28 sm:w-36 aspect-video object-cover rounded-xl border-2 border-slate-700 absolute bottom-3 right-3 mirror bg-slate-950"></video>
+        </div>
+
+        <div class="flex items-center gap-4">
+            <button id="acceptCallBtn" onclick="acceptIncomingCall()" class="hidden bg-emerald-600 hover:bg-emerald-500 text-white px-6 py-3.5 rounded-full font-bold text-sm shadow-lg flex items-center gap-2 animate-bounce">
+                <i class="fa-solid fa-phone"></i> Angkat
+            </button>
+            <button onclick="hangupCall(true)" class="bg-rose-600 hover:bg-rose-500 text-white px-6 py-3.5 rounded-full font-bold text-sm shadow-lg flex items-center gap-2">
+                <i class="fa-solid fa-phone-slash"></i> Tutup
+            </button>
+        </div>
     </div>
 
     <script>
-        // URL Google Apps Script Anda
-       const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzanUke64UBjBKivpb3ASbdDfqkMgv4zAsgjt2Yfuf9w1Fz5lfM8ia3sqj2gwL91rYJcw/exec";
+        let isRegisterMode = false;
+        let currentUser = null;
+        let activePartner = null;
+        let allMessages = [];
+        let lastMsgCount = 0;
+        let pollInterval = null;
+        let processedSignals = new Set();
 
-        // Fungsi Tes Mikrofon
-        async function testMic() {
+        let mediaRecorder = null;
+        let audioChunks = [];
+        let isRecording = false;
+
+        let setupMediaRecorder = null;
+        let setupAudioChunks = [];
+        let isSetupRecording = false;
+
+        let pc = null;
+        let localStream = null;
+        let callPartner = null;
+        let isVideoCall = false;
+        let incomingOfferSDP = null;
+        let ringInterval = null;
+
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playTone(freq = 700, dur = 0.2) {
             try {
-                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                document.getElementById("mic-status").innerText = "Berhasil! Mikrofon aktif dan diizinkan.";
-            } catch (err) {
-                document.getElementById("mic-status").innerText = "Gagal mengakses mikrofon: " + err.message;
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.frequency.value = freq;
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+                osc.stop(audioCtx.currentTime + dur);
+            } catch (e) {}
+        }
+
+        function startRing() {
+            stopRing();
+            playTone(800, 0.3);
+            ringInterval = setInterval(() => playTone(800, 0.3), 1500);
+        }
+        function stopRing() {
+            if (ringInterval) clearInterval(ringInterval);
+            ringInterval = null;
+        }
+
+        window.onload = () => {
+            try {
+                const saved = localStorage.getItem('nusatalk_user');
+                if (saved) {
+                    currentUser = JSON.parse(saved);
+                    showMicTestScreen(); // Masuk ke halaman tes mic setelah login
+                }
+            } catch (e) {}
+            loadDevices();
+        };
+
+        // Memuat daftar perangkat audio/video sistem
+        async function loadDevices() {
+            try {
+                await navigator.mediaDevices.getUserMedia({ audio: true, video: true }).catch(() => {});
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                
+                const audioSelects = [document.getElementById('audioSourceSelect'), document.getElementById('setupAudioSourceSelect')];
+                const videoSelect = document.getElementById('videoSourceSelect');
+                
+                audioSelects.forEach(sel => { if(sel) sel.innerHTML = '<option value="">-- Pilih Mikrofon System --</option>'; });
+                if(videoSelect) videoSelect.innerHTML = '<option value="">-- Pilih Kamera System --</option>';
+
+                devices.forEach(device => {
+                    if (device.kind === 'audioinput') {
+                        audioSelects.forEach(sel => {
+                            if(sel) {
+                                const option = document.createElement('option');
+                                option.value = device.deviceId;
+                                option.text = device.label || `Mikrofon (${sel.length})`;
+                                sel.appendChild(option);
+                            }
+                        });
+                    } else if (device.kind === 'videoinput' && videoSelect) {
+                        const option = document.createElement('option');
+                        option.value = device.deviceId;
+                        option.text = device.label || `Kamera (${videoSelect.length})`;
+                        videoSelect.appendChild(option);
+                    }
+                });
+            } catch (e) {}
+        }
+
+        function toggleAuthMode() {
+            isRegisterMode = !isRegisterMode;
+            document.getElementById('authTitle').textContent = isRegisterMode ? 'Daftar Akun Baru' : 'Masuk NusaTalk';
+            document.getElementById('submitAuthBtn').textContent = isRegisterMode ? 'Daftar & Masuk' : 'Masuk ke Akun';
+            document.getElementById('toggleAuthModeBtn').textContent = isRegisterMode ? 'Sudah punya akun? Masuk' : 'Belum punya akun? Klik Daftar Baru';
+            document.getElementById('displayNameGroup').classList.toggle('hidden', !isRegisterMode);
+            document.getElementById('authError').textContent = '';
+        }
+
+        function submitAuth() {
+            const username = document.getElementById('usernameInput').value.trim().toLowerCase();
+            const password = document.getElementById('passwordInput').value.trim();
+            const displayName = document.getElementById('displayNameInput').value.trim() || username;
+            const btn = document.getElementById('submitAuthBtn');
+            const errBox = document.getElementById('authError');
+
+            if (!username || !password) {
+                errBox.textContent = 'Username dan password wajib diisi!';
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = 'Memproses...';
+            errBox.textContent = '';
+
+            google.script.run
+                .withSuccessHandler(res => {
+                    btn.disabled = false;
+                    btn.textContent = isRegisterMode ? 'Daftar & Masuk' : 'Masuk ke Akun';
+                    if (res && res.success) {
+                        currentUser = res.user;
+                        try { localStorage.setItem('nusatalk_user', JSON.stringify(currentUser)); } catch (e) {}
+                        showMicTestScreen(); // Munculkan layar tes mic setelah berhasil login
+                    } else {
+                        errBox.textContent = (res && res.message) ? res.message : 'Gagal masuk.';
+                    }
+                })
+                .withFailureHandler(err => {
+                    btn.disabled = false;
+                    btn.textContent = isRegisterMode ? 'Daftar & Masuk' : 'Masuk ke Akun';
+                    errBox.textContent = 'Error: ' + err.message;
+                })
+                .handleAuth({ username, password, displayName, mode: isRegisterMode ? 'register' : 'login' });
+        }
+
+        // Tampilkan layar pengetesan mic setelah login
+        function showMicTestScreen() {
+            document.getElementById('authScreen').classList.add('hidden');
+            document.getElementById('micTestScreen').classList.remove('hidden');
+            loadDevices();
+        }
+
+        // Rekam suara uji coba saat setup awal
+        async function toggleSetupMicRecord() {
+            const btn = document.getElementById('setupMicBtn');
+            const statusText = document.getElementById('setupMicStatusText');
+            const audioPlayback = document.getElementById('setupAudioPlayback');
+            const selectedAudioId = document.getElementById('setupAudioSourceSelect').value;
+
+            if (!isSetupRecording) {
+                try {
+                    const constraints = {
+                        audio: selectedAudioId ? { deviceId: { exact: selectedAudioId } } : true
+                    };
+                    const stream = await navigator.mediaDevices.getUserMedia(constraints);
+                    setupMediaRecorder = new MediaRecorder(stream);
+                    setupAudioChunks = [];
+
+                    setupMediaRecorder.ondataavailable = e => {
+                        if (e.data.size > 0) setupAudioChunks.push(e.data);
+                    };
+
+                    setupMediaRecorder.onstop = () => {
+                        stream.getTracks().forEach(t => t.stop());
+                        const blob = new Blob(setupAudioChunks, { type: 'audio/webm' });
+                        audioPlayback.src = URL.createObjectURL(blob);
+                        audioPlayback.classList.remove('hidden');
+                        statusText.textContent = 'Rekaman berhasil! Putar di atas untuk mendengarkan suara Anda.';
+                    };
+
+                    setupMediaRecorder.start();
+                    isSetupRecording = true;
+                    btn.classList.add('bg-rose-600', 'text-white', 'animate-pulse');
+                    statusText.textContent = '🔴 Sedang merekam suara Anda... Klik lagi untuk berhenti.';
+                    audioPlayback.classList.add('hidden');
+                } catch (err) {
+                    alert('Gagal mengakses mikrofon. Pastikan Anda memberikan izin akses mikrofon di browser.');
+                }
+            } else {
+                setupMediaRecorder.stop();
+                isSetupRecording = false;
+                btn.classList.remove('bg-rose-600', 'text-white', 'animate-pulse');
             }
         }
 
-        // Fungsi Kirim Pesan ke Google Sheets
+        // Selesai tes mic dan masuk ke aplikasi utama
+        function finishMicTest() {
+            document.getElementById('micTestScreen').classList.add('hidden');
+            enterApp();
+        }
+
+        function enterApp() {
+            document.getElementById('authScreen').classList.add('hidden');
+            document.getElementById('micTestScreen').classList.add('hidden');
+            document.getElementById('mainApp').classList.remove('hidden');
+            document.getElementById('myDisplayNameDisplay').textContent = currentUser.displayName;
+            document.getElementById('myAvatar').textContent = currentUser.displayName.substring(0, 2).toUpperCase();
+            
+            pollData();
+            if (pollInterval) clearInterval(pollInterval);
+            pollInterval = setInterval(pollData, 2500);
+        }
+
+        function logout() {
+            try { localStorage.removeItem('nusatalk_user'); } catch (e) {}
+            if (pollInterval) clearInterval(pollInterval);
+            currentUser = null;
+            activePartner = null;
+            document.getElementById('mainApp').classList.add('hidden');
+            document.getElementById('micTestScreen').classList.add('hidden');
+            document.getElementById('authScreen').classList.remove('hidden');
+            document.getElementById('passwordInput').value = '';
+        }
+
+        function pollData() {
+            if (!currentUser) return;
+            google.script.run
+                .withSuccessHandler(data => {
+                    if (!data) return;
+                    if (data.users) renderUsers(data.users);
+                    if (data.messages) {
+                        if (data.messages.length > lastMsgCount && lastMsgCount !== 0) {
+                            const newest = data.messages[data.messages.length - 1];
+                            if (newest.from !== currentUser.username) playTone(950, 0.15);
+                        }
+                        lastMsgCount = data.messages.length;
+                        allMessages = data.messages;
+                        if (activePartner) renderMessages();
+                    }
+                    if (data.signals) {
+                        data.signals.forEach(sig => {
+                            if (!processedSignals.has(sig.id)) {
+                                processedSignals.add(sig.id);
+                                handleIncomingSignal(sig);
+                            }
+                        });
+                    }
+                })
+                .getData(currentUser.username);
+        }
+
+        function renderUsers(users) {
+            const list = document.getElementById('userList');
+            list.innerHTML = '';
+            const others = users.filter(u => u.username !== currentUser.username);
+            if (others.length === 0) {
+                list.innerHTML = '<div class="p-4 text-xs text-slate-500 text-center">Belum ada teman. Daftar akun lain di tab/HP kedua untuk mulai tes.</div>';
+                return;
+            }
+            others.forEach(u => {
+                const div = document.createElement('div');
+                div.className = `p-3.5 flex items-center gap-3 cursor-pointer hover:bg-slate-800/60 ${activePartner === u.username ? 'bg-slate-800' : ''}`;
+                div.innerHTML = `
+                    <div class="w-10 h-10 rounded-full bg-emerald-600/80 flex items-center justify-center font-bold text-white text-xs">${u.displayName.substring(0, 2).toUpperCase()}</div>
+                    <div class="min-w-0 flex-1">
+                        <h4 class="text-sm font-semibold text-white truncate">${u.displayName}</h4>
+                        <p class="text-xs text-slate-400 truncate">@${u.username}</p>
+                    </div>
+                `;
+                div.onclick = () => {
+                    activePartner = u.username;
+                    document.getElementById('emptyChat').classList.add('hidden');
+                    document.getElementById('activeChat').classList.remove('hidden');
+                    document.getElementById('chatPartnerTitle').textContent = u.displayName;
+                    document.getElementById('chatPartnerSub').textContent = '@' + u.username;
+                    if (window.innerWidth < 768) {
+                        document.getElementById('sidebarPanel').classList.add('hidden');
+                        document.getElementById('chatPanel').classList.remove('hidden');
+                    }
+                    renderMessages();
+                };
+                list.appendChild(div);
+            });
+        }
+
+        function backToContacts() {
+            activePartner = null;
+            document.getElementById('sidebarPanel').classList.remove('hidden');
+            document.getElementById('chatPanel').classList.add('hidden');
+        }
+
+        function renderMessages() {
+            const container = document.getElementById('msgContainer');
+            const filtered = allMessages.filter(m => 
+                (m.from === currentUser.username && m.to === activePartner) || 
+                (m.from === activePartner && m.to === currentUser.username)
+            );
+
+            if (container.dataset.count == filtered.length && container.dataset.partner == activePartner) return;
+            container.dataset.count = filtered.length;
+            container.dataset.partner = activePartner;
+
+            container.innerHTML = '';
+            filtered.forEach(m => {
+                const isMe = m.from === currentUser.username;
+                const div = document.createElement('div');
+                div.className = `max-w-[80%] p-3 rounded-2xl text-sm ${isMe ? 'bg-emerald-600 text-white self-end rounded-br-sm' : 'bg-slate-800 text-slate-200 self-start rounded-bl-sm'}`;
+                
+                if (m.type === 'audio') {
+                    div.innerHTML = `
+                        <div class="text-[11px] font-semibold mb-1 opacity-90"><i class="fa-solid fa-microphone mr-1"></i> Pesan Suara</div>
+                        <audio controls src="${m.text}" class="h-8 w-52 max-w-full"></audio>
+                        <div class="text-[10px] opacity-70 text-right mt-1">${m.time}</div>
+                    `;
+                } else {
+                    div.innerHTML = `<div>${m.text}</div><div class="text-[10px] opacity-70 text-right mt-1">${m.time}</div>`;
+                }
+                container.appendChild(div);
+            });
+            container.scrollTop = container.scrollHeight;
+        }
+
         function sendMessage() {
-            const msg = document.getElementById("msgInput").value;
-            if (!msg) return;
+            const input = document.getElementById('msgInput');
+            const text = input.value.trim();
+            if (!text || !activePartner) return;
 
-            fetch(SCRIPT_URL + "?action=send&message=" + encodeURIComponent(msg))
-                .then(res => res.text())
-                .then(data => {
-                    document.getElementById("msgInput").value = "";
-                    loadMessages();
-                })
-                .catch(err => alert("Gagal mengirim pesan"));
+            const msgObj = {
+                id: 'msg_' + Date.now() + Math.random(),
+                from: currentUser.username,
+                to: activePartner,
+                text: text,
+                type: 'text'
+            };
+
+            input.value = '';
+            google.script.run.withSuccessHandler(() => pollData()).postMessage(msgObj);
         }
 
-        // Fungsi Muat Pesan dari Google Sheets
-        function loadMessages() {
-            fetch(SCRIPT_URL + "?action=get")
-                .then(res => res.json())
-                .then(data => {
-                    const log = document.getElementById("chat-log");
-                    log.innerHTML = "";
-                    data.forEach(item => {
-                        log.innerHTML += `<div><b>${item.user || "User"}:</b> ${item.message}</div>`;
-                    });
-                })
-                .catch(err => {
-                    document.getElementById("chat-log").innerText = "Gagal memuat chat (pastikan Apps Script mendukung aksi get/send).";
-                });
+        // ==================== PESAN SUARA DENGAN PILIHAN PERANGKAT ====================
+        async function toggleVoiceRecord() {
+            const btn = document.getElementById('micBtn');
+            const input = document.getElementById('msgInput');
+            const selectedAudioId = document.getElementById('audioSourceSelect').value;
+
+            if (!isRecording) {
+                try {
+                    const constraints = {
+                        audio: selectedAudioId ? { deviceId: { exact: selectedAudioId } } : true
+                    };
+                    const stream = await navigator.mediaDevices.getUserMedia(constraints);
+                    mediaRecorder = new MediaRecorder(stream);
+                    audioChunks = [];
+
+                    mediaRecorder.ondataavailable = e => {
+                        if (e.data.size > 0) audioChunks.push(e.data);
+                    };
+
+                    mediaRecorder.onstop = () => {
+                        stream.getTracks().forEach(t => t.stop());
+                        const blob = new Blob(audioChunks, { type: 'audio/webm' });
+                        const reader = new FileReader();
+                        reader.onloadend = () => {
+                            const base64Audio = reader.result;
+                            if (base64Audio.length > 48000) {
+                                alert('Pesan suara terlalu panjang! Maksimal sekitar 5-7 detik.');
+                                return;
+                            }
+                            google.script.run.withSuccessHandler(() => pollData()).postMessage({
+                                id: 'vn_' + Date.now(),
+                                from: currentUser.username,
+                                to: activePartner,
+                                text: base64Audio,
+                                type: 'audio'
+                            });
+                        };
+                        reader.readAsDataURL(blob);
+                    };
+
+                    mediaRecorder.start();
+                    isRecording = true;
+                    btn.classList.add('bg-rose-600', 'text-white', 'animate-pulse');
+                    input.placeholder = '🔴 Merekam suara... Klik mic lagi untuk kirim';
+                    input.disabled = true;
+                } catch (err) {
+                    alert('Gagal mengakses mikrofon. Pastikan Anda mengizinkan akses mikrofon di browser.');
+                }
+            } else {
+                mediaRecorder.stop();
+                isRecording = false;
+                btn.classList.remove('bg-rose-600', 'text-white', 'animate-pulse');
+                input.placeholder = 'Ketik pesan...';
+                input.disabled = false;
+            }
         }
 
-        // Muat pesan saat halaman dibuka
-        loadMessages();
+        // ==================== WEBRTC TELEPON DENGAN PILIHAN PERANGKAT SYSTEM ====================
+        function emitSignal(to, type, payloadObj) {
+            google.script.run.sendCallSignal({
+                id: 'sig_' + Date.now() + '_' + Math.random(),
+                from: currentUser.username,
+                to: to,
+                type: type,
+                payload: JSON.stringify(payloadObj)
+            });
+        }
+
+        async function setupPeer(video) {
+            try {
+                const selectedAudioId = document.getElementById('audioSourceSelect').value;
+                const selectedVideoId = document.getElementById('videoSourceSelect').value;
+
+                const constraints = {
+                    audio: selectedAudioId ? { deviceId: { exact: selectedAudioId } } : true,
+                    video: video ? (selectedVideoId ? { deviceId: { exact: selectedVideoId } } : true) : false
+                };
+
+                localStream = await navigator.mediaDevices.getUserMedia(constraints);
+            } catch (e) {
+                const canvas = document.createElement('canvas');
+                canvas.width = 320; canvas.height = 240;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#059669'; ctx.fillRect(0, 0, 320, 240);
+                ctx.fillStyle = '#fff'; ctx.font = '20px sans-serif'; ctx.fillText(currentUser.username, 110, 120);
+                localStream = canvas.captureStream(10);
+            }
+
+            document.getElementById('localVideo').srcObject = localStream;
+            pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+
+            localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
+
+            pc.ontrack = event => {
+                document.getElementById('remoteVideo').srcObject = event.streams[0];
+            };
+
+            pc.onicecandidate = event => {
+                if (event.candidate && callPartner) {
+                    emitSignal(callPartner, 'ice', event.candidate);
+                }
+            };
+        }
+
+        async function startCall(video) {
+            if (!activePartner) return;
+            callPartner = activePartner;
+            isVideoCall = video;
+
+            document.getElementById('callModal').classList.remove('hidden');
+            document.getElementById('acceptCallBtn').classList.add('hidden');
+            document.getElementById('callBadge').textContent = video ? 'Panggilan Video Keluar' : 'Panggilan Suara Keluar';
+            document.getElementById('callPartnerName').textContent = callPartner;
+            document.getElementById('callTimerText').textContent = 'Memanggil...';
+
+            await setupPeer(video);
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+
+            setTimeout(() => {
+                emitSignal(callPartner, 'offer', { sdp: pc.localDescription, video: video });
+                startRing();
+            }, 1000);
+        }
+
+        async function handleIncomingSignal(sig) {
+            const data = JSON.parse(sig.payload);
+
+            if (sig.type === 'offer') {
+                callPartner = sig.from;
+                isVideoCall = data.video;
+                incomingOfferSDP = data.sdp;
+
+                document.getElementById('callModal').classList.remove('hidden');
+                document.getElementById('acceptCallBtn').classList.remove('hidden');
+                document.getElementById('callBadge').textContent = data.video ? '📹 Video Call Masuk' : '📞 Telepon Masuk';
+                document.getElementById('callPartnerName').textContent = sig.from;
+                document.getElementById('callTimerText').textContent = 'Berdering...';
+                startRing();
+            }
+
+            if (sig.type === 'answer' && pc) {
+                stopRing();
+                document.getElementById('callTimerText').textContent = 'Terhubung';
+                await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
+            }
+
+            if (sig.type === 'ice' && pc) {
+                try {
+                    await pc.addIceCandidate(new RTCIceCandidate(data));
+                } catch (e) {}
+            }
+
+            if (sig.type === 'hangup') {
+                hangupCall(false);
+            }
+        }
+
+        async function acceptIncomingCall() {
+            stopRing();
+            document.getElementById('acceptCallBtn').classList.add('hidden');
+            document.getElementById('callTimerText').textContent = 'Terhubung';
+
+            await setupPeer(isVideoCall);
+            await pc.setRemoteDescription(new RTCSessionDescription(incomingOfferSDP));
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+
+            setTimeout(() => {
+                emitSignal(callPartner, 'answer', { sdp: pc.localDescription });
+            }, 1000);
+        }
+
+        function hangupCall(notifyPeer) {
+            stopRing();
+            if (notifyPeer && callPartner) {
+                emitSignal(callPartner, 'hangup', {});
+            }
+            if (pc) { pc.close(); pc = null; }
+            if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+            document.getElementById('callModal').classList.add('hidden');
+            callPartner = null;
+            incomingOfferSDP = null;
+        }
     </script>
 </body>
 </html>
