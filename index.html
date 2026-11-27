@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NusaTalk Web</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #121212; color: #fff; text-align: center; padding-top: 50px; }
+        button { background: #0084ff; color: white; border: none; padding: 10px 20px; font-size: 16px; border-radius: 5px; cursor: pointer; margin-top: 20px; }
+        button:hover { background: #006dd6; }
+    </style>
+</head>
+<body>
+    <h1>NusaTalk - Web Chat & Call</h1>
+    <p>Aplikasi siap diuji coba dengan izin mikrofon aktif!</p>
+    <button onclick="testMic()">Aktifkan Mikrofon</button>
+
+    <script>
+        async function testMic() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                alert("Berhasil! Mikrofon aktif dan diizinkan oleh browser.");
+            } catch (err) {
+                alert("Gagal mengakses mikrofon: " + err.message);
+            }
+        }
+    </script>
+</body>
+</html>
